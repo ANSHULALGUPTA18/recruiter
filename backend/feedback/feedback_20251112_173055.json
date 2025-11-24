@@ -1,0 +1,30 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948838635_ResumePaulaLawson.docx",
+  "confidence": 0.5781413838267326,
+  "extracted_data": {
+    "name": "Paula Lawson",
+    "email": "lawsonpaula811@gmail.com",
+    "phone": "(850) 556-6185",
+    "location": "WORK EXPERIENCE American Safety Institute (ASI) \u2013 Tallahassee, FL",
+    "summary": "Resume: Paula Lawson Administrative Support Professional Tallahassee, FL | (850) 556-6185 | lawsonpaula811@gmail.com",
+    "skills": [
+      "Communication",
+      "Leadership",
+      "Business Administration & Operations",
+      "Quickbooks",
+      "AWS"
+    ],
+    "experience": [
+      {
+        "title": "American Safety Institute (ASI)",
+        "company": "Tallahassee, FL",
+        "description": "Florida Business Coordinator\tNov 2011-Sept 2025"
+      }
+    ],
+    "education": [],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T17:30:55.001188",
+  "reviewed": false,
+  "corrections": {}
+}

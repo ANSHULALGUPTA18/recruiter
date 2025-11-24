@@ -1,0 +1,30 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948960627_12011623.pdf",
+  "confidence": 0.6264839842915535,
+  "extracted_data": {
+    "name": "A highly experienced skilled graduate with Analytics degree with a very good experience in SAS, Web scraping, SQL, Predictive modelling and data visualization.",
+    "email": "",
+    "phone": "",
+    "location": "A highly experienced skilled graduate with Analytics degree with a very good experience in SAS, Web scraping, SQL, Predictive modelling and data visualization.",
+    "summary": "A highly experienced skilled graduate with Analytics degree with a very good experience in SAS, Web scraping, SQL, Predictive modelling and data visualization. Excellent ability in identifying data requirements for analysis, data cleaning, munging and model building; Ensures the organization uses it effectively to reach profit and growth objectives.",
+    "skills": [
+      "Python",
+      "Customer Satisfaction",
+      "Data Mining",
+      "Consulting",
+      "Clustering",
+      "Curriculum Development",
+      "SQL",
+      "Data Warehouse",
+      "Data Analysis",
+      "Asp.Net 4.5",
+      "Academic"
+    ],
+    "experience": [],
+    "education": [],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T17:33:33.928650",
+  "reviewed": false,
+  "corrections": {}
+}

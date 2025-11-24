@@ -1,0 +1,29 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762951777083_14206561.pdf",
+  "confidence": 0.6002193093299866,
+  "extracted_data": {
+    "name": "ENGINEERING TECHNICIAN",
+    "email": "",
+    "phone": "",
+    "location": "Company Name City , State Engineer 01/2014 to Current Analyze documentation to ensure production accuracy",
+    "summary": "ENGINEERING TECHNICIAN Highlights PC Operating Systems, Microsoft Office, Outlook, Internet Experience",
+    "skills": [
+      "Network Systems",
+      "Ms Excel",
+      "Documentation",
+      "Meetings",
+      "Hardware",
+      "Logistics",
+      "Database",
+      "Dec",
+      "Budget",
+      "Inspection"
+    ],
+    "experience": [],
+    "education": [],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T18:20:32.802243",
+  "reviewed": false,
+  "corrections": {}
+}

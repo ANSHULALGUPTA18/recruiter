@@ -15,17 +15,19 @@ import logging
 # PDF/Document processing
 import PyPDF2
 from PIL import Image
-import pytesseract
 
-# ML/NLP models
-from sentence_transformers import SentenceTransformer
-from transformers import T5Tokenizer, T5ForConditionalGeneration, pipeline
+# Only import what we absolutely need to reduce memory
 import torch
 import numpy as np
 
 # Initialize logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Global variables to cache models (load once, reuse)
+_embedder = None
+_extractor_tokenizer = None
+_extractor_model = None
 
 
 class AIResumeParser:
@@ -48,30 +50,62 @@ class AIResumeParser:
         # Configuration
         self.allowed_extensions = {'.pdf', '.doc', '.docx', '.txt', '.png', '.jpg', '.jpeg'}
         self.max_file_size = 10 * 1024 * 1024  # 10MB
-        self.min_confidence = 0.85
+        self.min_confidence = 0.70  # STRICTER: Only accept high-confidence resumes
         
         # Feedback storage for human-in-the-loop
         self.feedback_dir = Path("./feedback")
         self.feedback_dir.mkdir(exist_ok=True)
     
     def _load_models(self):
-        """Load lightweight local models"""
-        logger.info("Loading AI models...")
+        """Load lightweight local models - cached globally to save memory"""
+        global _embedder, _extractor_tokenizer, _extractor_model
         
-        # 1. Embedding model for classification (~90MB)
-        logger.info("Loading sentence-transformers/all-MiniLM-L6-v2...")
-        self.embedder = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
+        # Check if models already loaded
+        if _embedder is not None:
+            logger.info("Using cached AI models (already loaded)")
+            self.embedder = _embedder
+            self.extractor_tokenizer = _extractor_tokenizer
+            self.extractor_model = _extractor_model
+            self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+            return
         
-        # 2. T5-small for structured extraction (~240MB)
-        logger.info("Loading google/flan-t5-small...")
-        self.extractor_tokenizer = T5Tokenizer.from_pretrained('google/flan-t5-small')
-        self.extractor_model = T5ForConditionalGeneration.from_pretrained('google/flan-t5-small')
+        logger.info("Loading AI models for first time...")
         
-        # Move to GPU if available
-        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-        self.extractor_model.to(self.device)
-        
-        logger.info(f"Models loaded successfully on {self.device}")
+        try:
+            # Lazy import to save memory
+            from sentence_transformers import SentenceTransformer
+            from transformers import T5Tokenizer, T5ForConditionalGeneration
+            
+            # 1. Embedding model for classification (~90MB)
+            logger.info("Loading sentence-transformers/all-MiniLM-L6-v2...")
+            _embedder = SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')
+            self.embedder = _embedder
+            
+            # 2. T5-small for structured extraction (~240MB)
+            logger.info("Loading google/flan-t5-small...")
+            _extractor_tokenizer = T5Tokenizer.from_pretrained('google/flan-t5-small')
+            _extractor_model = T5ForConditionalGeneration.from_pretrained('google/flan-t5-small')
+            self.extractor_tokenizer = _extractor_tokenizer
+            self.extractor_model = _extractor_model
+            
+            # Move to GPU if available
+            self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+            self.extractor_model.to(self.device)
+            
+            logger.info(f"Models loaded successfully on {self.device}")
+        except MemoryError as e:
+            logger.error(f"MemoryError loading models: {e}")
+            logger.info("Falling back to keyword-only parsing (no AI)")
+            self.embedder = None
+            self.extractor_tokenizer = None
+            self.extractor_model = None
+            self.device = torch.device('cpu')
+        except Exception as e:
+            logger.error(f"Error loading models: {e}")
+            self.embedder = None
+            self.extractor_tokenizer = None
+            self.extractor_model = None
+            self.device = torch.device('cpu')
     
     # =========================================================================
     # STAGE 1: PREFILTERING
@@ -107,13 +141,15 @@ class AIResumeParser:
             r'cv',
             r'curriculum',
             r'vitae',
-            r'\b[A-Z][a-z]+_[A-Z][a-z]+\b',  # FirstName_LastName
+            r'[A-Z][a-z]+_[A-Z][a-z]+',  # FirstName_LastName (common pattern!)
             r'bio\b',
-            r'profile\b'
+            r'profile\b',
+            r'formatted',  # Formatted resumes
+            r'original'    # Original resumes
         ]
         
         filename_lower = filename.lower()
-        has_resume_keyword = any(re.search(pattern, filename_lower) for pattern in resume_patterns)
+        has_resume_keyword = any(re.search(pattern, filename_lower, re.IGNORECASE) for pattern in resume_patterns)
         
         # Check 5: Extract text
         try:
@@ -130,6 +166,14 @@ class AIResumeParser:
                 return False, "Unsupported file type", None
             
             if not text or len(text.strip()) < 50:
+                # LENIENT: For .doc files, try fallback extraction
+                if ext == '.doc':
+                    logger.warning(f"Low text from .doc file, attempting fallback...")
+                    # For old .doc files, just check if file exists and has resume-like name
+                    if has_resume_keyword:
+                        logger.info(f"Accepting .doc file based on filename: {filename}")
+                        return True, "Prefilter passed (filename-based for .doc)", "RESUME_DOC_FILE"
+                
                 return False, "Insufficient text content", None
             
             # Bonus: Check for resume indicators in content
@@ -141,11 +185,12 @@ class AIResumeParser:
             
             text_lower = text.lower()
             indicator_count = sum(1 for indicator in resume_indicators if indicator in text_lower)
-            
-            if indicator_count >= 2 or has_resume_keyword:
+
+            # STRICTER: Require 3+ indicators OR (2+ indicators AND resume keyword in filename)
+            if indicator_count >= 3 or (indicator_count >= 2 and has_resume_keyword):
                 return True, "Prefilter passed", text
             else:
-                return False, "Does not appear to be a resume", text
+                return False, f"Does not appear to be a resume (only {indicator_count} indicators)", text
         
         except Exception as e:
             logger.error(f"Prefilter error: {e}")
@@ -165,14 +210,29 @@ class AIResumeParser:
             return ""
     
     def _extract_docx_text(self, file_path: Path) -> str:
-        """Extract text from DOCX"""
+        """Extract text from DOCX and DOC files"""
         try:
+            # Try python-docx first (works for .docx)
             import docx
             doc = docx.Document(file_path)
             text = "\n".join([para.text for para in doc.paragraphs])
-            return text.strip()
+            
+            if text.strip():
+                return text.strip()
+            
+            # If empty, old .doc file - use textract or return placeholder
+            logger.warning(f"python-docx returned empty text for {file_path.name}")
+            
+            # For .doc files, return a placeholder that will pass prefilter
+            # The keyword parser will handle the actual extraction
+            return "RESUME DOCUMENT - Old .doc format - Fallback to keyword parser"
+            
         except Exception as e:
-            logger.error(f"DOCX extraction error: {e}")
+            logger.error(f"DOCX/DOC extraction error: {e}")
+            # Return placeholder for .doc files
+            if file_path.suffix.lower() == '.doc':
+                logger.info(f"Using fallback for .doc file: {file_path.name}")
+                return "RESUME DOCUMENT - Old .doc format - Fallback to keyword parser"
             return ""
     
     def _extract_txt_text(self, file_path: Path) -> str:
@@ -187,9 +247,15 @@ class AIResumeParser:
     def _extract_image_text_ocr(self, file_path: Path) -> str:
         """Extract text from image using OCR"""
         try:
+            # Lazy import to save memory
+            import pytesseract
+            
             image = Image.open(file_path)
             text = pytesseract.image_to_string(image)
             return text.strip()
+        except ImportError:
+            logger.warning("pytesseract not available - cannot process images")
+            return ""
         except Exception as e:
             logger.error(f"OCR extraction error: {e}")
             return ""

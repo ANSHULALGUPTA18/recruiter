@@ -1,0 +1,26 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948960743_14049846.pdf",
+  "confidence": 0.5863362774252892,
+  "extracted_data": {
+    "name": "Engineering Intern Company Name",
+    "email": "",
+    "phone": "",
+    "location": "Engineering Intern Company",
+    "summary": "Engineering Intern",
+    "skills": [
+      "Know-Your-Consumer (Kyc)"
+    ],
+    "experience": [
+      {
+        "title": "Coordinated the various tasks of system development",
+        "company": "Planning, designing, and integration (including formal testing) and oversaw full",
+        "description": "transition into production."
+      }
+    ],
+    "education": [],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T17:33:16.935307",
+  "reviewed": false,
+  "corrections": {}
+}

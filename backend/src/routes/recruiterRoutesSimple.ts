@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import RecruiterResume from '../models/recruiterResume';
 import UnifiedJob from '../models/unifiedJob';
 import emailService from '../services/emailService';
@@ -618,6 +619,86 @@ router.delete('/jobs/clear-all', async (req: Request, res: Response): Promise<vo
 
   } catch (error: any) {
     console.error('Clear all jobs error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /api/recruiter/resumes/:id
+ * Get a specific resume by ID
+ */
+router.get('/resumes/:id', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const resume = await RecruiterResume.findById(id);
+
+    if (!resume) {
+      res.status(404).json({ error: 'Resume not found' });
+      return;
+    }
+
+    res.json({
+      success: true,
+      resume
+    });
+
+  } catch (error: any) {
+    console.error('Get resume error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /api/recruiter/resumes/:id/pdf
+ * Serve the PDF file for a specific resume
+ * Industry standard: Serve from local storage for fast, reliable access
+ */
+router.get('/resumes/:id/pdf', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const resume = await RecruiterResume.findById(id);
+
+    if (!resume) {
+      res.status(404).json({ error: 'Resume not found' });
+      return;
+    }
+
+    const filePath = resume.file.filePath;
+
+    if (!filePath) {
+      res.status(404).json({ error: 'PDF file path not found for this resume' });
+      return;
+    }
+
+    // Check if file exists on local file system
+    if (!fsSync.existsSync(filePath)) {
+      console.error(`❌ File not found at path: ${filePath}`);
+      res.status(404).json({
+        error: 'PDF file not found on server',
+        detail: 'The file may have been moved or deleted. Please contact support.'
+      });
+      return;
+    }
+
+    // Get file stats
+    const stats = fsSync.statSync(filePath);
+
+    // Set appropriate headers for PDF viewing
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', stats.size);
+    res.setHeader('Content-Disposition', `inline; filename="${resume.file.fileName}"`);
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
+
+    // Stream the file
+    const fileStream = fsSync.createReadStream(filePath);
+    fileStream.pipe(res);
+
+    console.log(`✅ Serving PDF: ${resume.file.fileName} (${(stats.size / 1024).toFixed(1)}KB)`);
+
+  } catch (error: any) {
+    console.error('Serve PDF error:', error);
     res.status(500).json({ error: error.message });
   }
 });

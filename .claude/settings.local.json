@@ -31,7 +31,8 @@
       "Bash(mongo:*)",
       "Bash(venv/Scripts/python:*)",
       "WebFetch(domain:vendor.ilabor360.com)",
-      "Bash(copy direct_scraper.py direct_scraper_backup.py)"
+      "Bash(copy direct_scraper.py direct_scraper_backup.py)",
+      "Bash(npx tsc:*)"
     ],
     "deny": [],
     "ask": []

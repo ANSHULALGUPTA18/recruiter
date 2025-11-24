@@ -1,6 +1,8 @@
 import express, { Request, Response } from 'express';
+import axios from 'axios';
 import ceipalService from '../services/ceipalService';
 import UnifiedJob from '../models/unifiedJob';
+import CeipalConfig from '../models/ceipalConfig';
 
 const router = express.Router();
 
@@ -278,13 +280,21 @@ router.get('/candidates', async (req: Request, res: Response): Promise<void> => 
 /**
  * POST /api/ceipal/sync-resumes
  * Sync resumes/submissions from Ceipal
+ *
+ * Body params:
+ * - userId: User ID (default: 'default-user')
+ * - downloadPDFs: Whether to download PDFs during sync (default: true)
+ *                  Set to false for fast metadata-only sync
  */
 router.post('/sync-resumes', async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.body.userId || 'default-user';
-    console.log('🔄 Starting Ceipal resume sync for user:', userId);
+    const downloadPDFs = req.body.downloadPDFs !== false; // Default: true
 
-    const result = await ceipalService.syncResumes(userId);
+    console.log('🔄 Starting Ceipal resume sync for user:', userId);
+    console.log(`📥 Download PDFs: ${downloadPDFs ? 'YES' : 'NO (fast mode)'}`);
+
+    const result = await ceipalService.syncResumes(userId, { downloadPDFs });
 
     res.json(result);
 
@@ -345,6 +355,116 @@ router.get('/stats', async (req: Request, res: Response): Promise<void> => {
   } catch (error: any) {
     console.error('Get stats error:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+/**
+ * GET /api/ceipal/pdf/:resumeId
+ * Proxy endpoint to fetch PDF from Ceipal on-demand
+ * SMART FALLBACK: Tries local file first, then fetches from Ceipal if needed
+ */
+router.get('/pdf/:resumeId', async (req: Request, res: Response): Promise<void> => {
+  const fs = require('fs');
+
+  try {
+    const { resumeId } = req.params;
+    const { userId = 'default-user' } = req.query;
+
+    console.log(`📄 Fetching PDF for resume: ${resumeId}`);
+
+    // Get resume from database
+    const RecruiterResume = require('../models/recruiterResume').default;
+    const resume = await RecruiterResume.findById(resumeId);
+
+    if (!resume) {
+      res.status(404).json({ error: 'Resume not found' });
+      return;
+    }
+
+    // Check if this is a Ceipal resume
+    if (resume.source.type !== 'ceipal') {
+      res.status(400).json({ error: 'Not a Ceipal resume' });
+      return;
+    }
+
+    // TRY 1: Check if we have a local file
+    const localFilePath = resume.file.filePath;
+    if (localFilePath && fs.existsSync(localFilePath)) {
+      console.log(`✅ Serving from local file: ${localFilePath}`);
+
+      const stats = fs.statSync(localFilePath);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', stats.size);
+      res.setHeader('Content-Disposition', `inline; filename="${resume.file.fileName}"`);
+
+      const fileStream = fs.createReadStream(localFilePath);
+      fileStream.pipe(res);
+      return;
+    }
+
+    // TRY 2: Fetch from Ceipal original URL (fallback)
+    console.log(`⚠️ Local file not found, fetching from Ceipal...`);
+
+    const pdfUrl = resume.file.originalUrl || resume.file.fileUrl;
+
+    if (!pdfUrl) {
+      res.status(404).json({ error: 'PDF not available (no local file and no Ceipal URL)' });
+      return;
+    }
+
+    // Get Ceipal config for authentication
+    const config = await CeipalConfig.findOne({ userId });
+
+    if (!config) {
+      res.status(401).json({ error: 'Ceipal not configured' });
+      return;
+    }
+
+    // Build auth headers
+    const headers: any = {
+      'Accept': 'application/pdf',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    };
+
+    // Add authorization
+    if (config.accessToken) {
+      headers['Authorization'] = `Bearer ${config.accessToken}`;
+    } else if (config.apiKey && config.apiKey !== 'MOCK_API_KEY') {
+      headers['Authorization'] = `Bearer ${config.apiKey}`;
+    }
+
+    // Fetch PDF from Ceipal
+    const pdfResponse = await axios.get(pdfUrl, {
+      headers,
+      responseType: 'stream',
+      timeout: 15000 // 15 second timeout
+    });
+
+    // Set response headers
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${resume.file.fileName}"`);
+
+    // Stream the PDF to the client
+    pdfResponse.data.pipe(res);
+
+    console.log(`✅ Streaming from Ceipal for: ${resume.personalInfo.name}`);
+
+  } catch (error: any) {
+    console.error('PDF fetch error:', error.message);
+
+    if (error.response?.status === 403 || error.response?.status === 401) {
+      res.status(403).json({
+        error: 'Access denied. Please check your Ceipal credentials.',
+        details: error.message
+      });
+    } else if (error.code === 'ECONNABORTED') {
+      res.status(504).json({ error: 'PDF fetch timeout. Please try again.' });
+    } else {
+      res.status(500).json({
+        error: 'Failed to fetch PDF',
+        details: error.message
+      });
+    }
   }
 });
 

@@ -33,7 +33,8 @@ class AIResumeParserService {
 
   constructor() {
     this.pythonPath = process.env.PYTHON_PATH || 'python';
-    this.scriptPath = path.join(__dirname, '../../ai-matching-service/ai_resume_parser.py');
+    // Path from compiled dist/services to ai-matching-service
+    this.scriptPath = path.join(__dirname, '../../../ai-matching-service/ai_resume_parser.py');
   }
 
   /**
@@ -96,13 +97,17 @@ class AIResumeParserService {
     filename: string
   ): Promise<AIParseResult> {
     return new Promise((resolve, reject) => {
+      // Use raw string literals for Windows paths
+      const aiServicePath = path.dirname(this.scriptPath).replace(/\\/g, '/');
+      const normalizedAttachmentPath = attachmentPath.replace(/\\/g, '/');
+      
       const pythonScript = `
 import sys
 import json
-sys.path.insert(0, '${path.dirname(this.scriptPath)}')
+sys.path.insert(0, r'${aiServicePath}')
 from ai_resume_parser import process_outlook_resume_attachment
 
-result = process_outlook_resume_attachment('${attachmentPath.replace(/\\/g, '\\\\')}', '${filename}')
+result = process_outlook_resume_attachment(r'${normalizedAttachmentPath}', '${filename}')
 print(json.dumps(result))
 `;
 
@@ -162,69 +167,109 @@ print(json.dumps(result))
       : 0;
 
     // Determine experience level based on years
-    let experienceLevel: 'Entry' | 'Mid' | 'Senior' | 'Lead' = 'Entry';
-    if (experienceYears >= 10) experienceLevel = 'Lead';
-    else if (experienceYears >= 7) experienceLevel = 'Senior';
-    else if (experienceYears >= 3) experienceLevel = 'Mid';
+    let experienceLevel = 'Junior (0-2)';
+    if (experienceYears >= 5) experienceLevel = 'Senior (5+)';
+    else if (experienceYears >= 2) experienceLevel = 'Mid-Level (2-5)';
+
+    // Extract primary skills (first 5) and secondary skills (rest)
+    const allSkills = aiData.skills || [];
+    const primarySkills = allSkills.slice(0, 5);
+    const secondarySkills = allSkills.slice(5);
 
     return {
-      // Basic Info
-      name: aiData.name || 'Unknown Candidate',
-      email: aiData.email || emailData.from,
-      phone: aiData.phone || '',
-      location: aiData.location || '',
+      // Personal Information (REQUIRED: name)
+      personalInfo: {
+        name: aiData.name || 'Unknown',
+        email: aiData.email || emailData.from || '',
+        phone: aiData.phone || '',
+        location: aiData.location || '',
+        currentCompany: aiData.experience?.[0]?.company || ''
+      },
 
-      // Professional Info
-      currentTitle: aiData.experience?.[0]?.title || '',
-      currentCompany: aiData.experience?.[0]?.company || '',
-      summary: aiData.summary || '',
-      
-      // Skills
-      skills: aiData.skills || [],
-      
+      // Professional Details
+      professionalDetails: {
+        totalExperience: experienceYears,
+        currentJobTitle: aiData.experience?.[0]?.title || '',
+        currentCTC: '',
+        expectedCTC: '',
+        noticePeriod: ''
+      },
+
+      // Skills Categorization
+      skills: {
+        primary: primarySkills,
+        secondary: secondarySkills,
+        frameworks: [],
+        databases: [],
+        cloudPlatforms: [],
+        tools: []
+      },
+
+      // Categorization
+      categories: {
+        primaryCategory: 'General',
+        specificSkills: primarySkills,
+        experienceLevel: experienceLevel
+      },
+
       // Experience
-      experienceYears: experienceYears,
-      experienceLevel: experienceLevel,
-      workHistory: aiData.experience?.map((exp: any) => ({
-        title: exp.title,
-        company: exp.company,
-        description: exp.description,
-        duration: ''
+      experience: aiData.experience?.map((exp: any) => ({
+        company: exp.company || '',
+        title: exp.title || '',
+        duration: exp.duration || '',
+        description: exp.description || ''
       })) || [],
 
       // Education
       education: aiData.education?.map((edu: any) => ({
-        degree: edu.degree,
-        institution: edu.institution,
-        year: edu.year,
-        field: ''
+        degree: edu.degree || '',
+        institution: edu.institution || '',
+        year: edu.year || '',
+        cgpa: edu.cgpa || ''
       })) || [],
 
       // Certifications
       certifications: aiData.certifications || [],
 
-      // Source Info
-      source: 'outlook',
-      sourceMetadata: {
-        emailFrom: emailData.from,
-        emailSubject: emailData.subject,
+      // Projects
+      projects: [],
+
+      // Source Information (REQUIRED: type)
+      source: {
+        type: 'outlook',
+        email: emailData.from,
+        subject: emailData.subject,
         receivedDate: emailData.receivedDate,
-        originalFilename: path.basename(filePath)
+        outlookMessageId: '',
+        syncedBy: 'ai-parser'
       },
 
-      // File Info
-      resumeFile: {
-        filename: path.basename(filePath),
-        path: filePath,
-        mimetype: this.getMimeType(filePath),
-        size: fs.existsSync(filePath) ? fs.statSync(filePath).size : 0
+      // File Information (REQUIRED: fileName, filePath)
+      file: {
+        fileName: path.basename(filePath),
+        filePath: filePath,
+        fileUrl: '',
+        fileType: path.extname(filePath).slice(1) // Remove the dot
       },
 
-      // Status
+      // Scoring
+      scores: {
+        overall: 70,
+        skillRelevance: 70,
+        experienceQuality: 70,
+        educationScore: 70,
+        freshnessScore: 90,
+        resumeQuality: 70
+      },
+
+      // Status & Tags
       status: 'active',
       tags: ['ai-parsed', 'outlook-import'],
 
-      // Timestamps
+      // Metadata
+      rawText: aiData.summary || '',
+      processed: true,
+      notes: `AI-parsed with ${(aiData.confidence || 0.5) * 100}% confidence`,
       dateAdded: new Date(),
       lastUpdated: new Date()
     };
@@ -300,7 +345,10 @@ print(json.dumps(result))
     });
 
     const totalProcessed = aiResumes.length;
-    const successful = aiResumes.filter(r => r.email && r.skills?.length > 0).length;
+    const successful = aiResumes.filter(r => 
+      r.personalInfo?.email && 
+      (r.skills?.primary?.length > 0 || r.skills?.secondary?.length > 0)
+    ).length;
     const failed = totalProcessed - successful;
 
     // Average confidence would require storing it in the resume document

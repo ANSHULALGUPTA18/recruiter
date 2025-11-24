@@ -1,0 +1,18 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948803486_idaho_resume_template.doc",
+  "confidence": 0.503782145678997,
+  "extracted_data": {
+    "name": "RESUME DOCUMENT - Old.doc format - Fallback to keyword parser",
+    "email": "",
+    "phone": "",
+    "location": "Fallback to keyword parser",
+    "summary": ".doc format - Fallback to keyword parser",
+    "skills": [],
+    "experience": [],
+    "education": [],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T17:30:37.290546",
+  "reviewed": false,
+  "corrections": {}
+}

@@ -70,6 +70,8 @@ const CeipalJobs: React.FC = () => {
   const [matchingCandidates, setMatchingCandidates] = useState<any[]>([]);
   const [loadingMatches, setLoadingMatches] = useState(false);
   const [showMatchModal, setShowMatchModal] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState<any | null>(null);
+  const [showCandidateDetailModal, setShowCandidateDetailModal] = useState(false);
 
   useEffect(() => {
     fetchJobs();
@@ -155,6 +157,11 @@ const CeipalJobs: React.FC = () => {
         {badge.icon} {badge.text}
       </span>
     );
+  };
+
+  const handleViewCandidateDetails = (candidate: any) => {
+    setSelectedCandidate(candidate);
+    setShowCandidateDetailModal(true);
   };
 
   const filteredJobs = jobs.filter(job => {
@@ -616,7 +623,8 @@ const CeipalJobs: React.FC = () => {
                     {matchingCandidates.map((match, index) => (
                       <div
                         key={match.candidate._id}
-                        className="border border-gray-200 rounded-lg p-5 hover:border-blue-300 hover:shadow-md transition-all"
+                        className="border border-gray-200 rounded-lg p-5 hover:border-blue-300 hover:shadow-md transition-all cursor-pointer"
+                        onClick={() => handleViewCandidateDetails(match)}
                       >
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center space-x-3">
@@ -766,6 +774,293 @@ const CeipalJobs: React.FC = () => {
                   className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Detailed Candidate Modal */}
+      {showCandidateDetailModal && selectedCandidate && (
+        <div
+          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[60]"
+          onClick={() => setShowCandidateDetailModal(false)}
+        >
+          <div
+            className="bg-white rounded-lg shadow-2xl max-w-2xl w-full max-h-[95vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 p-6 text-white flex justify-between items-start">
+              <div>
+                <h2 className="text-2xl font-bold mb-1">
+                  {selectedCandidate.candidate.personalInfo.name || 'Unknown Candidate'}
+                </h2>
+                <p className="text-blue-100">Candidate Details & Match Analysis</p>
+              </div>
+              <button
+                onClick={() => setShowCandidateDetailModal(false)}
+                className="text-white hover:bg-blue-500 p-2 rounded-full transition-colors"
+              >
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="p-6">
+              {/* Overall Match Score */}
+              <div className="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg p-4 mb-6 border border-blue-200">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-600 mb-1">Overall Match Score</p>
+                    <h3 className={`text-4xl font-bold ${getMatchScoreColor(selectedCandidate.matchScore.overall)}`}>
+                      {selectedCandidate.matchScore.overall}%
+                    </h3>
+                  </div>
+                  <div className="text-right">
+                    {getRecommendationBadge(selectedCandidate.matchScore.recommendation)}
+                    <p className="text-xs text-gray-600 mt-3">
+                      Experience Gap: 
+                      <span className={selectedCandidate.matchScore.experienceGap < 0 ? ' text-orange-600 font-bold' : ' text-blue-600 font-bold'}>
+                        {selectedCandidate.matchScore.experienceGap < 0 
+                          ? ` ${Math.abs(selectedCandidate.matchScore.experienceGap)} years under` 
+                          : ` ${selectedCandidate.matchScore.experienceGap} years over`}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Personal Information */}
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">
+                  📋 Personal Information
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Full Name</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.personalInfo.name || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Email</p>
+                    <p className="text-blue-600 font-medium">
+                      {selectedCandidate.candidate.personalInfo.email || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Phone</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.personalInfo.phone || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Location</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.personalInfo.location || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Current Company</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.personalInfo.currentCompany || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Source</p>
+                    <p className="text-gray-900 font-medium capitalize">
+                      {selectedCandidate.candidate.source.type || 'Unknown'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Professional Details */}
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">
+                  💼 Professional Details
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Total Experience</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.professionalDetails.totalExperience || 0} years
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Experience Level</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.categories?.experienceLevel || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Current Job Title</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.professionalDetails.currentJobTitle || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Notice Period</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.professionalDetails.noticePeriod || 'Not specified'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Current CTC</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.professionalDetails.currentCTC || 'Not disclosed'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase mb-1">Expected CTC</p>
+                    <p className="text-gray-900 font-medium">
+                      {selectedCandidate.candidate.professionalDetails.expectedCTC || 'Not disclosed'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Match Breakdown Details */}
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 pb-2 border-b-2 border-blue-600">
+                  📊 Match Breakdown
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-green-50 rounded-lg p-3 border border-green-200">
+                    <p className="text-xs text-gray-600 mb-1">Skills Match</p>
+                    <div className="flex items-baseline space-x-2">
+                      <p className="text-2xl font-bold text-green-600">
+                        {selectedCandidate.matchScore.breakdown.skillMatch}
+                      </p>
+                      <p className="text-gray-600">/40</p>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {selectedCandidate.matchScore.details.skillMatchRate}% matched
+                    </p>
+                  </div>
+                  <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                    <p className="text-xs text-gray-600 mb-1">Experience Match</p>
+                    <div className="flex items-baseline space-x-2">
+                      <p className="text-2xl font-bold text-blue-600">
+                        {selectedCandidate.matchScore.breakdown.experienceMatch}
+                      </p>
+                      <p className="text-gray-600">/30</p>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {selectedCandidate.candidate.professionalDetails.totalExperience || 0} years exp
+                    </p>
+                  </div>
+                  <div className="bg-purple-50 rounded-lg p-3 border border-purple-200">
+                    <p className="text-xs text-gray-600 mb-1">Location Match</p>
+                    <div className="flex items-baseline space-x-2">
+                      <p className="text-2xl font-bold text-purple-600">
+                        {selectedCandidate.matchScore.breakdown.locationMatch}
+                      </p>
+                      <p className="text-gray-600">/15</p>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {selectedCandidate.matchScore.details.locationCompatible ? '✓ Compatible' : '✗ Different location'}
+                    </p>
+                  </div>
+                  <div className="bg-amber-50 rounded-lg p-3 border border-amber-200">
+                    <p className="text-xs text-gray-600 mb-1">Salary Match</p>
+                    <div className="flex items-baseline space-x-2">
+                      <p className="text-2xl font-bold text-amber-600">
+                        {selectedCandidate.matchScore.breakdown.salaryMatch}
+                      </p>
+                      <p className="text-gray-600">/15</p>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1 capitalize">
+                      {selectedCandidate.matchScore.details.salaryAlignment}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Matched Skills */}
+              {selectedCandidate.matchScore.matchedSkills.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-green-600">
+                    ✓ Matched Skills ({selectedCandidate.matchScore.matchedSkills.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCandidate.matchScore.matchedSkills.map((skill: string, idx: number) => (
+                      <span
+                        key={idx}
+                        className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm flex items-center space-x-1"
+                      >
+                        <CheckCircleIcon className="h-4 w-4" />
+                        <span>{skill}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Missing Skills */}
+              {selectedCandidate.matchScore.missingSkills.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-red-600">
+                    ✗ Missing Skills ({selectedCandidate.matchScore.missingSkills.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCandidate.matchScore.missingSkills.map((skill: string, idx: number) => (
+                      <span
+                        key={idx}
+                        className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm flex items-center space-x-1"
+                      >
+                        <XCircleIcon className="h-4 w-4" />
+                        <span>{skill}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* All Skills */}
+              {selectedCandidate.candidate.skills?.primary?.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 pb-2 border-b-2 border-gray-600">
+                    🎯 All Skills
+                  </h3>
+                  <div>
+                    <p className="text-sm text-gray-600 mb-2">Primary Skills:</p>
+                    <div className="flex flex-wrap gap-2 mb-4">
+                      {selectedCandidate.candidate.skills.primary.map((skill: string, idx: number) => (
+                        <span key={idx} className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm">
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                    {selectedCandidate.candidate.skills.secondary?.length > 0 && (
+                      <>
+                        <p className="text-sm text-gray-600 mb-2">Secondary Skills:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedCandidate.candidate.skills.secondary.map((skill: string, idx: number) => (
+                            <span key={idx} className="px-2 py-1 bg-gray-100 text-gray-800 rounded text-sm">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="sticky bottom-0 bg-gray-50 p-4 border-t flex justify-between space-x-3">
+                <button
+                  onClick={() => setShowCandidateDetailModal(false)}
+                  className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors font-medium"
+                >
+                  Close
+                </button>
+                <button className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                  Submit to Job
                 </button>
               </div>
             </div>

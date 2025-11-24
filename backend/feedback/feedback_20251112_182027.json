@@ -1,0 +1,38 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762951776828_12518008.pdf",
+  "confidence": 0.6226910650730133,
+  "extracted_data": {
+    "name": "ENGINEERING MANAGER",
+    "email": "",
+    "phone": "",
+    "location": "ENGINEERING MANAGER",
+    "summary": "ENGINEERING MANAGER",
+    "skills": [
+      "Microsoft Office",
+      "Leadership"
+    ],
+    "experience": [],
+    "education": [
+      {
+        "degree": "Bachelor in of Science",
+        "institution": "",
+        "year": ""
+      }
+    ],
+    "certifications": [
+      "Work History",
+      "Engineering Manager",
+      "03/2018",
+      "Current",
+      "City",
+      "State",
+      "Create and maintain Technical Files per MDR requirements as well as attaining 510k on legacy products.",
+      "Assess testing gaps of legacy products and design creep.",
+      "Experienced in working with multiple departments.",
+      "Experienced in training and leading engineers in order to investigate field complaints"
+    ]
+  },
+  "timestamp": "2025-11-12T18:20:27.808793",
+  "reviewed": false,
+  "corrections": {}
+}

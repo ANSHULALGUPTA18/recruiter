@@ -1,0 +1,65 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948960667_12488356.pdf",
+  "confidence": 0.6679372377693653,
+  "extracted_data": {
+    "name": "SENIOR ENGINEERING PROGRAM MANAGER",
+    "email": "",
+    "phone": "",
+    "location": "SENIOR ENGINEERING PROGRAM MANAGER",
+    "summary": "Accomplished senior program management professional with a successful broad-based career defining and guiding the implementation of industry best practices, standards, processes, and tools to strengthen organizations and drive competitive growth.",
+    "skills": [
+      "Agile",
+      "Program Management",
+      "Leadership"
+    ],
+    "experience": [
+      {
+        "title": "Defined QA strategy and managed execution by 25 leads across multiple functional areas",
+        "company": "Quoting, Ordering, Registering, Renewing, and",
+        "description": "Service Contract Management\nManaged the stabilization phase of an ERP implementation for Contracts Processing, Billing, and Member Services for over 300 fitness\ncenters\nDeveloped Oracle training strat"
+      },
+      {
+        "title": "PhD students. \u00c2 (Fall 2014",
+        "company": "Fall 2016)",
+        "description": "\u00c2 Mount St. Mary's University, Los Angeles, CA"
+      },
+      {
+        "title": "Instructor at Mount St.Mary's University",
+        "company": "Taught programming language courses to undergraduate students in the Computer Science",
+        "description": "Department.This included advanced courses for honor students and introductory programming courses for non-computer science majors."
+      },
+      {
+        "title": "(1987",
+        "company": "1988)",
+        "description": "\u00e2\u20ac\u2039\u00e2\u20ac\u2039"
+      }
+    ],
+    "education": [
+      {
+        "degree": "Master in of Science",
+        "institution": "",
+        "year": ""
+      },
+      {
+        "degree": "Bachelor in of Arts",
+        "institution": "",
+        "year": ""
+      }
+    ],
+    "certifications": [
+      "Myers-Briggs Certified Practitioner",
+      "Feb 2017",
+      "Certified Professional Co-Active Coach",
+      "Mar 2017 - Mar 2018",
+      "Publications",
+      "Doctoral Dissertation",
+      ": \"An Examination of the Role of IT Governance",
+      "Interorganizational Collaborations",
+      "and Interorganizational",
+      "Learning in ERP Implementations\""
+    ]
+  },
+  "timestamp": "2025-11-12T17:33:28.499770",
+  "reviewed": false,
+  "corrections": {}
+}

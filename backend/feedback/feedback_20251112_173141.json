@@ -1,0 +1,47 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948858699_Murali_State_of_IN_Original.docx",
+  "confidence": 0.5357152558863163,
+  "extracted_data": {
+    "name": "Science/Tech",
+    "email": "vemula.murali@gmail.com",
+    "phone": "(804) 937-9456",
+    "location": "Science/Tech",
+    "summary": "Work as a support engineer working in systems administration, integration, and rollout projects with different vendors",
+    "skills": [
+      "Python",
+      "Server 2000",
+      "Operating Systems: Windows 10/11",
+      "Azure",
+      "Docker",
+      "Git",
+      "Linux Red Hat (5",
+      "SQL",
+      "Communication",
+      "Solaris 9",
+      "AWS"
+    ],
+    "experience": [
+      {
+        "title": "Verizon, USA\t\t\t   \t\t\t\t                               \t\tDec\u201923",
+        "company": "Till date",
+        "description": "Role: Support Engineer/System administrator\nResponsibilities:\nResponsible for providing Tier 2 (L2) support to customers by researching, diagnosing, troubleshooting issues, and resolving incidents, an"
+      }
+    ],
+    "education": [
+      {
+        "degree": "Master in : Wireless Communications Systems Engineering",
+        "institution": "",
+        "year": ""
+      }
+    ],
+    "certifications": [
+      "Microsoft Certified: Azure Administrator Associate",
+      "Linux (RHEL) - Redhat Certified System Administrator",
+      "ITIL foundation certificate in IT Service Management"
+    ],
+    "name_incomplete": true
+  },
+  "timestamp": "2025-11-12T17:31:41.387190",
+  "reviewed": false,
+  "corrections": {}
+}

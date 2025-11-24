@@ -1,7 +1,9 @@
 import axios from 'axios';
+import path from 'path';
 import CeipalConfig from '../models/ceipalConfig';
 import UnifiedJob from '../models/unifiedJob';
-import Resume from '../models/resume';
+import RecruiterResume from '../models/recruiterResume';
+import fileStorageService from './fileStorageService';
 
 /**
  * Ceipal Service
@@ -80,9 +82,16 @@ class CeipalService {
         return null;
       }
     } catch (error: any) {
-      console.log(`❌ Failed to generate token`);
-      console.log(`   Status: ${error.response?.status}`);
-      console.log(`   Error:`, error.response?.data || error.message);
+      console.error(`❌ FAILED TO GENERATE TOKEN`);
+      console.error(`   Endpoint: ${authEndpoint}`);
+      console.error(`   Status: ${error.response?.status}`);
+      console.error(`   Error Message:`, error.response?.data?.error || error.response?.data || error.message);
+      console.error(`   Full Response:`, error.response?.data);
+      
+      if (error.response?.status === 403 || error.response?.status === 401) {
+        console.error(`⚠️ AUTHENTICATION ERROR: Check your email, password, and API key`);
+      }
+      
       return null;
     }
   }
@@ -902,8 +911,12 @@ ${job.skills.map(skill => `- Strong proficiency in ${skill}`).join('\n')}
   /**
    * Sync resumes/submissions from Ceipal to Resume Dashboard
    * Endpoint: https://api.ceipal.com/getCustomSubmissionDetails/{tenantId}/{companyId}/
+   *
+   * @param userId - User ID
+   * @param options - Sync options
    */
-  async syncResumes(userId: string): Promise<any> {
+  async syncResumes(userId: string, options?: { downloadPDFs?: boolean }): Promise<any> {
+    const shouldDownloadPDFs = options?.downloadPDFs !== false; // Default: true
     try {
       console.log(`🔄 Starting Ceipal resume sync for user: ${userId}`);
 
@@ -944,145 +957,321 @@ ${job.skills.map(skill => `- Strong proficiency in ${skill}`).join('\n')}
       const endpointUrl = resumeApiUrl;
 
       console.log(`📍 Fetching resumes from: ${endpointUrl}`);
+      console.log(`🔐 Authorization header: ${headers.Authorization?.substring(0, 30)}...`);
 
-      // Fetch all resumes with pagination
-      let allResumes: any[] = [];
-      let page = 1;
-      let hasMore = true;
-      const pagingLength = 40; // Records per page
+      // First, get total count
+      console.log(`📊 Fetching total count...`);
+      const countResponse = await axios.get(endpointUrl, {
+        headers,
+        params: {
+          page: 1,
+          paging_length: 1
+        },
+        timeout: 30000
+      });
 
-      while (hasMore) {
-        console.log(`📄 Fetching page ${page}...`);
+      const totalCount = countResponse.data.count || 0;
+      console.log(`📊 Total resumes available: ${totalCount}`);
 
-        const response = await axios.get(endpointUrl, {
-          headers,
-          params: {
+      // Fetch all resumes with PARALLEL pagination for maximum speed
+      const pagingLength = 100; // Larger page size = fewer requests
+      const totalPages = Math.min(Math.ceil(totalCount / pagingLength), 10); // Limit to 1000 resumes max (10 pages × 100)
+
+      console.log(`🚀 Fetching ${totalPages} pages in parallel (${pagingLength} records each)...`);
+
+      // Create parallel requests for all pages
+      const pagePromises = [];
+      for (let page = 1; page <= totalPages; page++) {
+        pagePromises.push(
+          axios.get(endpointUrl, {
+            headers,
+            params: {
+              page,
+              paging_length: pagingLength
+            },
+            timeout: 30000
+          }).then(response => ({
             page,
-            paging_length: pagingLength
-          },
-          timeout: 30000
-        });
-
-        const results = response.data.results || response.data.data || [];
-        allResumes = allResumes.concat(results);
-
-        console.log(`✅ Page ${page}: Found ${results.length} resumes`);
-
-        // Check if there are more pages
-        const totalCount = response.data.count || 0;
-        const fetchedCount = allResumes.length;
-        hasMore = fetchedCount < totalCount && results.length === pagingLength;
-        
-        if (hasMore) {
-          page++;
-        }
-
-        // Safety limit: don't fetch more than 500 resumes in one sync
-        if (fetchedCount >= 500) {
-          console.log(`⚠️ Reached 500 resume limit, stopping pagination`);
-          break;
-        }
+            results: response.data.results || response.data.data || []
+          })).catch(error => {
+            console.error(`❌ Error fetching page ${page}:`, error.message);
+            return { page, results: [] };
+          })
+        );
       }
+
+      // Execute all requests in parallel and wait for all to complete
+      const pageResults = await Promise.all(pagePromises);
+
+      // Combine all results
+      const allResumes: any[] = pageResults
+        .sort((a, b) => a.page - b.page)
+        .flatMap(pr => pr.results);
+
+      console.log(`✅ Fetched ${allResumes.length} resumes in parallel`)
 
       console.log(`📊 Total resumes fetched: ${allResumes.length}`);
 
-      // Save resumes to database
+      // Step 2: Download and store PDFs (OPTIONAL - can be skipped for fast sync)
+      let downloadedCount = 0;
+      let failedDownloads = 0;
+
+      if (shouldDownloadPDFs) {
+        console.log(`📥 Downloading and storing ${allResumes.length} PDF files...`);
+        console.log(`⚡ Fast Mode: 15 concurrent downloads, 10s timeout`);
+
+        const concurrency = 15; // Increased to 15 for faster sync
+
+        // Process resumes in batches for download
+        for (let i = 0; i < allResumes.length; i += concurrency) {
+        const batch = allResumes.slice(i, i + concurrency);
+
+        await Promise.all(batch.map(async (submission) => {
+          const submissionId = submission.submission_id || submission.id;
+          const pdfUrl = submission.resume || '';
+
+          if (pdfUrl) {
+            try {
+              // Extract name from multiple possible fields
+              const candidateName = submission.candidate_name ||
+                                   submission.name ||
+                                   submission.first_name + ' ' + submission.last_name ||
+                                   submission.applicant_name ||
+                                   'Unknown';
+
+              // Download and store PDF with shorter timeout
+              const result = await fileStorageService.downloadAndStoreResume(
+                pdfUrl,
+                {
+                  source: 'ceipal',
+                  candidateId: submissionId,
+                  candidateName: candidateName,
+                  submissionId: submissionId
+                },
+                headers // Use same auth headers
+              );
+
+              if (result.success) {
+                // Store file info in submission for later use
+                submission._localFilePath = result.filePath;
+                submission._localFileUrl = result.fileUrl;
+                submission._fileHash = result.fileHash;
+                submission._fileSize = result.fileSize;
+                downloadedCount++;
+              } else {
+                console.error(`⚠️ Failed: ${candidateName} - ${result.error}`);
+                failedDownloads++;
+              }
+            } catch (error: any) {
+              console.error(`⚠️ Error: ${error.message}`);
+              failedDownloads++;
+            }
+          } else {
+            failedDownloads++;
+          }
+        }));
+
+        // Progress update every batch
+        const progress = Math.min(i + concurrency, allResumes.length);
+        const percentage = Math.round((progress / allResumes.length) * 100);
+          console.log(`📊 ${percentage}% - ${progress}/${allResumes.length} | Downloaded: ${downloadedCount} | Failed: ${failedDownloads}`);
+        }
+
+        console.log(`✅ PDF Download Complete: ${downloadedCount} successful, ${failedDownloads} failed`);
+      } else {
+        console.log(`⏭️ Skipping PDF downloads (fast mode) - PDFs will be fetched on-demand`);
+      }
+
+      // Step 3: Prepare batch operations for database
+      const bulkOps: any[] = [];
       let addedCount = 0;
       let updatedCount = 0;
       let skippedCount = 0;
 
+      // Process all resumes and prepare bulk operations
+      let resumeIndex = 0;
       for (const submission of allResumes) {
         try {
-          // Check if resume already exists (by submission ID or email)
           const submissionId = submission.submission_id || submission.id;
-          const email = submission.email || submission.candidate_email;
 
-          // Check if this resume already exists by source ID or email
-          const existingResume = await Resume.findOne({
-            $or: [
-              { 'sources.id': submissionId, 'sources.type': 'ceipal' },
-              { email: email }
-            ]
-          });
-
-          if (existingResume) {
-            // Update existing resume - add new source if not exists
-            const hasSource = existingResume.sources.some(
-              s => s.type === 'ceipal' && s.id === submissionId
-            );
-
-            if (!hasSource) {
-              existingResume.sources.push({
-                type: 'ceipal',
-                id: submissionId,
-                syncDate: new Date(),
-                rawData: submission
-              });
-            } else {
-              // Update existing source
-              const sourceIndex = existingResume.sources.findIndex(
-                s => s.type === 'ceipal' && s.id === submissionId
-              );
-              existingResume.sources[sourceIndex].syncDate = new Date();
-              existingResume.sources[sourceIndex].rawData = submission;
-            }
-
-            // Update fields if they have values
-            if (submission.candidate_name || submission.name) {
-              const fullName = submission.candidate_name || submission.name;
-              existingResume.fullName = fullName;
-              const nameParts = fullName.split(' ');
-              existingResume.firstName = nameParts[0];
-              existingResume.lastName = nameParts.slice(1).join(' ');
-            }
-            if (email) existingResume.email = email;
-            if (submission.phone || submission.contact_number) {
-              existingResume.phone = submission.phone || submission.contact_number;
-            }
-            if (submission.location || submission.city) {
-              existingResume.location = {
-                ...existingResume.location,
-                city: submission.city || submission.location
-              };
-            }
-
-            await existingResume.save();
-            updatedCount++;
-          } else {
-            // Create new resume
-            const fullName = submission.candidate_name || submission.name || 'Unknown';
-            const nameParts = fullName.split(' ');
-
-            const newResume = new Resume({
-              userId: userId,
-              firstName: nameParts[0],
-              lastName: nameParts.slice(1).join(' ') || undefined,
-              fullName: fullName,
-              email: email || undefined,
-              phone: submission.phone || submission.contact_number || undefined,
-              location: {
-                city: submission.city || submission.location || undefined
-              },
-              currentTitle: submission.title || submission.job_title || undefined,
-              skills: submission.skills ? submission.skills.split(',').map((s: string) => s.trim()) : [],
-              experience: submission.experience || submission.years_of_experience || undefined,
-              resumeText: submission.resume_text || undefined,
-              sources: [{
-                type: 'ceipal',
-                id: submissionId,
-                syncDate: new Date(),
-                rawData: submission
-              }],
-              status: 'active'
-            });
-
-            await newResume.save();
-            addedCount++;
+          // Extract data from Ceipal API - CHECK ALL POSSIBLE FIELD NAMES
+          // Log first submission to see actual field names
+          if (resumeIndex === 0 && Object.keys(submission).length > 0) {
+            console.log(`📋 Sample Ceipal fields:`, Object.keys(submission).slice(0, 20).join(', '));
           }
+          resumeIndex++;
+
+          // Try multiple field variations for name
+          let fullName = submission.candidate_name ||
+                          submission.name ||
+                          submission.applicant_name ||
+                          submission.candidateName ||
+                          (submission.first_name && submission.last_name ?
+                            `${submission.first_name} ${submission.last_name}` : '') ||
+                          (submission.firstName && submission.lastName ?
+                            `${submission.firstName} ${submission.lastName}` : '');
+
+          // If still no name, try to extract from resume text using AI
+          if (!fullName || fullName.trim() === '') {
+            console.log(`⚠️ No name found for submission ${submissionId} - attempting AI extraction`);
+            
+            // Try to get name from resume text if available
+            if (submission.resume_text || submission.resume_content) {
+              try {
+                // Import Gemini service for AI extraction
+                const GeminiService = require('./geminiService').default;
+                const resumeText = submission.resume_text || submission.resume_content;
+                fullName = await GeminiService.extractCandidateName(resumeText);
+                console.log(`✅ AI Extracted name: ${fullName}`);
+              } catch (aiError: any) {
+                console.log(`ℹ️ AI extraction failed: ${aiError.message}, using fallback`);
+                fullName = `Candidate-${submissionId.substring(0, 8)}`;
+              }
+            } else {
+              fullName = `Candidate-${submissionId.substring(0, 8)}`;
+            }
+          }
+
+          // Ensure we don't have empty name
+          if (!fullName || fullName.trim() === '') {
+            fullName = `Candidate-${submissionId.substring(0, 8)}`;
+          }
+
+          // Try multiple field variations for email
+          const email = submission.email ||
+                       submission.candidate_email ||
+                       submission.candidateEmail ||
+                       submission.applicant_email ||
+                       submission.email_address ||
+                       '';
+
+          // Try multiple field variations for phone
+          const phone = submission.phone ||
+                       submission.contact_number ||
+                       submission.phone_number ||
+                       submission.mobile ||
+                       submission.contact ||
+                       '';
+
+          // Try multiple field variations for location
+          const location = submission.city ||
+                          submission.location ||
+                          submission.current_location ||
+                          submission.address ||
+                          '';
+
+          // Parse skills from API data
+          const skillsRaw = submission.skills || submission.primary_skills || '';
+          const skills = typeof skillsRaw === 'string'
+            ? skillsRaw.split(',').map((s: string) => s.trim()).filter(Boolean)
+            : (Array.isArray(skillsRaw) ? skillsRaw : []);
+
+          // Calculate experience level from years
+          const totalExp = parseInt(submission.experience || submission.years_of_experience || '0');
+          let experienceLevel = 'Junior (0-2)';
+          if (totalExp >= 2 && totalExp < 5) experienceLevel = 'Mid-Level (2-5)';
+          else if (totalExp >= 5) experienceLevel = 'Senior (5+)';
+
+          // Determine primary category from skills
+          const primaryCategory = this.categorizeCandidateSkills(skills);
+
+          // Build filter - only use email if it's valid, always use submissionId
+          const filter: any = {
+            'source.type': 'ceipal',
+            'source.ceipalSubmissionId': submissionId
+          };
+
+          // Use updateOne with upsert for bulk operation
+          bulkOps.push({
+            updateOne: {
+              filter: filter,
+              update: {
+                $set: {
+                  personalInfo: {
+                    name: fullName,
+                    email: email,
+                    phone: phone,
+                    location: location,
+                    currentCompany: submission.current_company || undefined
+                  },
+                  professionalDetails: {
+                    totalExperience: totalExp,
+                    currentJobTitle: submission.title || submission.job_title || undefined,
+                    currentCTC: submission.current_ctc || undefined,
+                    expectedCTC: submission.expected_ctc || undefined,
+                    noticePeriod: submission.notice_period || undefined
+                  },
+                  skills: {
+                    primary: skills.slice(0, 5),
+                    secondary: skills.slice(5, 10),
+                    frameworks: [],
+                    databases: [],
+                    cloudPlatforms: [],
+                    tools: []
+                  },
+                  categories: {
+                    primaryCategory: primaryCategory,
+                    specificSkills: skills,
+                    experienceLevel: experienceLevel
+                  },
+                  source: {
+                    type: 'ceipal',
+                    receivedDate: new Date(),
+                    syncedBy: userId,
+                    ceipalSubmissionId: submissionId,
+                    rawData: submission  // Store complete API response for debugging
+                  },
+                  file: {
+                    fileName: submission._localFilePath ? path.basename(submission._localFilePath) : `${submissionId}.pdf`,
+                    filePath: submission._localFilePath || submission.resume || '',
+                    fileUrl: submission._localFileUrl || submission.resume || undefined,
+                    fileType: 'pdf',
+                    fileHash: submission._fileHash || undefined,
+                    originalUrl: submission.resume || undefined,
+                    fileSize: submission._fileSize || undefined
+                  },
+                  tags: ['ceipal'],
+                  rawText: submission.resume_text || '',
+                  updatedAt: new Date()
+                },
+                $setOnInsert: {
+                  experience: [],
+                  education: [],
+                  certifications: [],
+                  projects: [],
+                  scores: {
+                    overall: 0,
+                    skillRelevance: 0,
+                    experienceQuality: 0,
+                    educationScore: 0,
+                    freshnessScore: 0,
+                    resumeQuality: 0
+                  },
+                  status: 'pending_review',
+                  processed: false,
+                  createdAt: new Date()
+                }
+              },
+              upsert: true
+            }
+          });
         } catch (error: any) {
-          console.error(`⚠️ Error processing resume ${submission.candidate_name || submission.name}:`, error.message);
+          console.error(`⚠️ Error preparing resume ${submission.candidate_name || submission.name}:`);
+          console.error('  Error:', error.message);
           skippedCount++;
         }
+      }
+
+      // Execute bulk operations in batches of 100 for optimal performance
+      const batchSize = 100;
+      for (let i = 0; i < bulkOps.length; i += batchSize) {
+        const batch = bulkOps.slice(i, i + batchSize);
+        const result = await RecruiterResume.bulkWrite(batch, { ordered: false });
+
+        addedCount += result.upsertedCount || 0;
+        updatedCount += result.modifiedCount || 0;
+
+        console.log(`✅ Batch ${Math.floor(i / batchSize) + 1}: ${result.upsertedCount} added, ${result.modifiedCount} updated`);
       }
 
       // Update config
@@ -1107,6 +1296,66 @@ ${job.skills.map(skill => `- Strong proficiency in ${skill}`).join('\n')}
       console.error('❌ Resume sync failed:', error);
       throw new Error(`Resume sync failed: ${error.message}`);
     }
+  }
+
+  /**
+   * Categorize candidate skills into primary category
+   * Uses lightweight rule-based approach (no AI needed for basic categorization)
+   */
+  private categorizeCandidateSkills(skills: string[]): string {
+    if (!skills || skills.length === 0) return 'General';
+
+    const skillsLower = skills.map(s => s.toLowerCase());
+
+    // Frontend
+    const frontendSkills = ['react', 'angular', 'vue', 'javascript', 'typescript', 'html', 'css', 'sass', 'nextjs', 'redux'];
+    if (skillsLower.some(s => frontendSkills.some(fs => s.includes(fs)))) {
+      return 'Frontend Development';
+    }
+
+    // Backend
+    const backendSkills = ['java', 'python', 'node', 'nodejs', 'spring', 'django', 'flask', 'express', 'fastapi', '.net', 'c#', 'go', 'golang', 'ruby', 'rails'];
+    if (skillsLower.some(s => backendSkills.some(bs => s.includes(bs)))) {
+      return 'Backend Development';
+    }
+
+    // Full Stack
+    const fullstackIndicators = ['full stack', 'fullstack', 'mern', 'mean'];
+    if (skillsLower.some(s => fullstackIndicators.some(fs => s.includes(fs)))) {
+      return 'Full Stack Development';
+    }
+
+    // DevOps
+    const devopsSkills = ['docker', 'kubernetes', 'k8s', 'jenkins', 'ci/cd', 'terraform', 'ansible', 'aws', 'azure', 'gcp', 'devops'];
+    if (skillsLower.some(s => devopsSkills.some(ds => s.includes(ds)))) {
+      return 'DevOps';
+    }
+
+    // Data Science / ML
+    const dataSkills = ['machine learning', 'ml', 'ai', 'tensorflow', 'pytorch', 'pandas', 'numpy', 'scikit', 'data science'];
+    if (skillsLower.some(s => dataSkills.some(ds => s.includes(ds)))) {
+      return 'Data Science / ML';
+    }
+
+    // Mobile
+    const mobileSkills = ['ios', 'android', 'react native', 'flutter', 'swift', 'kotlin', 'mobile'];
+    if (skillsLower.some(s => mobileSkills.some(ms => s.includes(ms)))) {
+      return 'Mobile Development';
+    }
+
+    // QA / Testing
+    const qaSkills = ['selenium', 'testing', 'qa', 'test automation', 'cypress', 'jest', 'junit'];
+    if (skillsLower.some(s => qaSkills.some(qs => s.includes(qs)))) {
+      return 'QA / Testing';
+    }
+
+    // Database
+    const dbSkills = ['sql', 'mysql', 'postgresql', 'mongodb', 'oracle', 'database', 'dba'];
+    if (skillsLower.some(s => dbSkills.some(ds => s.includes(ds)))) {
+      return 'Database';
+    }
+
+    return 'General';
   }
 }
 

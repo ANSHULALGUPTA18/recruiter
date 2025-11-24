@@ -278,33 +278,44 @@ class OutlookService {
 
     try {
       // =======================================================================
-      // AI-POWERED PARSING (99% ACCURACY) - ALWAYS ENABLED
+      // AI-POWERED PARSING (PRIMARY METHOD - MEMORY EFFICIENT)
       // =======================================================================
-      console.log('🤖 Using AI-powered resume parsing (99% accuracy)...');
+      console.log('🤖 Using AI-powered resume parsing...');
       
-      const aiResult = await aiResumeParserService.processResumeAttachment(
-        filePath,
-        attachment.name,
-        {
-          from: message.from.emailAddress.address,
-          subject: message.subject,
-          receivedDate: new Date(message.receivedDateTime)
+      try {
+        const aiResult = await aiResumeParserService.processResumeAttachment(
+          filePath,
+          attachment.name,
+          {
+            from: message.from.emailAddress.address,
+            subject: message.subject,
+            receivedDate: new Date(message.receivedDateTime)
+          }
+        );
+
+        if (aiResult.success && aiResult.resume) {
+          const aiName = aiResult.resume.personalInfo?.name || '';
+          
+          // Validate AI extracted name meets user requirements
+          if (this.isValidCandidateName(aiName)) {
+            console.log(`✅ AI parsing successful: ${aiName}`);
+            return aiResult.resume;
+          } else {
+            console.log(`⚠️ AI extracted invalid name: "${aiName}" - Trying keyword parser`);
+          }
+        } else {
+          console.log(`⚠️ AI parsing failed: ${aiResult.error}`);
         }
-      );
-
-      if (aiResult.success) {
-        console.log(`✅ AI parsing successful: ${aiResult.resume.name}`);
-        return aiResult.resume;
-      } else {
-        console.log(`⚠️ AI parsing failed: ${aiResult.error}`);
-        console.log('📄 Falling back to keyword-based parsing...');
-        // Fall through to keyword-based parsing
+      } catch (aiError) {
+        console.log(`❌ AI parsing error: ${(aiError as Error).message}`);
       }
+      
+      console.log('📄 Falling back to keyword-based parsing...');
 
       // =======================================================================
-      // KEYWORD-BASED VALIDATION (FALLBACK ONLY)
+      // KEYWORD-BASED VALIDATION (FALLBACK)
       // =======================================================================
-      console.log('📄 Validating resume using keyword detection...');
+      console.log('📄 Using smart keyword-based parsing with name validation...');
       
       // Use parserService to extract text from any file type (PDF, DOC, DOCX)
       const fullText = (await parserService.extractText(filePath)).toLowerCase();
@@ -323,8 +334,7 @@ class OutlookService {
       const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(fullText);
       const hasPhone = /\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.test(fullText);
       
-      // LENIENT VALIDATION: Accept if has 5+ resume keywords (contact info optional)
-      // Most resumes have 5-15+ keywords even if email/phone extraction fails
+      // STRICT VALIDATION: Must have 5+ resume keywords AND look like a real resume
       const isLikelyResume = keywordCount >= 5;
       
       if (!isLikelyResume) {
@@ -343,6 +353,46 @@ class OutlookService {
 
       // Parse resume using recruiter parser service
       const parsedData = await recruiterParserService.parseResumeForRecruiter(filePath);
+
+      // ========================================================================
+      // USER REQUIREMENT: ONLY SAVE RESUMES WITH ACTUAL NAMES
+      // Reject generic titles like "Engineering Manager", "Software Engineer"
+      // ========================================================================
+      const extractedName = parsedData.personalInfo?.name || '';
+      
+      // List of generic job titles that are NOT valid candidate names
+      const invalidNames = [
+        'unknown', 'resume', 'candidate', 'applicant',
+        'engineer', 'manager', 'developer', 'analyst', 'consultant',
+        'director', 'lead', 'senior', 'junior', 'intern', 'specialist',
+        'technician', 'coordinator', 'administrator', 'architect',
+        'engineering', 'software', 'quality', 'assurance', 'program',
+        'project', 'product', 'business', 'data', 'system'
+      ];
+      
+      const nameLower = extractedName.toLowerCase();
+      const isGenericTitle = invalidNames.some(invalid => nameLower.includes(invalid));
+      const hasMultipleWords = extractedName.trim().split(/\s+/).length >= 2;
+      const looksLikeRealName = /^[A-Z][a-z]+ [A-Z][a-z]+/.test(extractedName.trim());
+      
+      if (!extractedName || extractedName === 'Unknown' || isGenericTitle || !hasMultipleWords || !looksLikeRealName) {
+        console.log(`❌ INVALID NAME: "${extractedName}" - Not a real candidate name`);
+        console.log(`   - Generic title: ${isGenericTitle}`);
+        console.log(`   - Has 2+ words: ${hasMultipleWords}`);
+        console.log(`   - Proper name format: ${looksLikeRealName}`);
+        console.log(`⚠️ Skipping: ${attachment.name}`);
+        
+        // Clean up file
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+        
+        throw new Error(`Invalid name: "${extractedName}" - Only fetching resumes with real candidate names`);
+      }
+      
+      console.log(`✅ VALID NAME FOUND: "${extractedName}" - Proceeding to save resume`);
+
+      // Calculate freshness score
 
       // Calculate freshness score
       const receivedDate = new Date(message.receivedDateTime);
@@ -435,34 +485,12 @@ class OutlookService {
     } catch (error) {
       console.error('❌ Error parsing resume:', error);
 
-      // Save with error status
-      const resume = new RecruiterResume({
-        personalInfo: {
-          name: 'Unknown',
-          email: '',
-          phone: '',
-          location: '',
-        },
-        source: {
-          type: 'outlook',
-          email: message.from.emailAddress.address,
-          subject: message.subject,
-          receivedDate: new Date(message.receivedDateTime),
-          emailBody: message.bodyPreview,
-          outlookMessageId: message.id,
-          syncedBy: userEmail,
-        },
-        file: {
-          fileName: attachment.name,
-          filePath: filePath,
-          fileType: path.extname(attachment.name).toLowerCase().replace('.', ''),
-        },
-        processed: false,
-        processingErrors: [(error as Error).message],
-        status: 'pending_review',
-      });
+      // Clean up file if parsing failed
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
 
-      await resume.save();
+      // Don't save failed resumes - just throw the error
       throw error;
     }
   }
@@ -506,6 +534,30 @@ class OutlookService {
       freshnessScore,
       resumeQuality,
     };
+  }
+
+  /**
+   * Validate if extracted name is a real candidate name (not a job title)
+   */
+  private isValidCandidateName(name: string): boolean {
+    if (!name || name === 'Unknown') return false;
+    
+    // List of generic job titles that are NOT valid candidate names
+    const invalidNames = [
+      'unknown', 'resume', 'candidate', 'applicant',
+      'engineer', 'manager', 'developer', 'analyst', 'consultant',
+      'director', 'lead', 'senior', 'junior', 'intern', 'specialist',
+      'technician', 'coordinator', 'administrator', 'architect',
+      'engineering', 'software', 'quality', 'assurance', 'program',
+      'project', 'product', 'business', 'data', 'system'
+    ];
+    
+    const nameLower = name.toLowerCase();
+    const isGenericTitle = invalidNames.some(invalid => nameLower.includes(invalid));
+    const hasMultipleWords = name.trim().split(/\s+/).length >= 2;
+    const looksLikeRealName = /^[A-Z][a-z]+ [A-Z][a-z]+/.test(name.trim());
+    
+    return !isGenericTitle && hasMultipleWords && looksLikeRealName;
   }
 
   /**

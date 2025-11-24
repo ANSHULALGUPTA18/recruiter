@@ -230,7 +230,7 @@ const ResumeDashboard: React.FC = () => {
     }
   };
 
-  const handleSyncCeipal = async () => {
+  const handleSyncCeipal = async (fastMode: boolean = false): Promise<void> => {
     if (!ceipalConnected) {
       const goToSettings = window.confirm(
         'Ceipal is not configured.\n\n' +
@@ -243,15 +243,39 @@ const ResumeDashboard: React.FC = () => {
       return;
     }
 
+    // Ask user which mode they want
+    if (!fastMode) {
+      const useFastMode = window.confirm(
+        '🚀 Choose Sync Mode:\n\n' +
+        'Click OK for FAST MODE (5-10 seconds)\n' +
+        '  • Metadata only\n' +
+        '  • PDFs load on-demand\n' +
+        '  • Perfect for testing\n\n' +
+        'Click CANCEL for FULL SYNC (5-15 minutes)\n' +
+        '  • Downloads all PDFs\n' +
+        '  • Faster viewing later\n' +
+        '  • Better for production'
+      );
+
+      if (useFastMode) {
+        await handleSyncCeipal(true); // Recursive call with fast mode
+        return;
+      }
+    }
+
     try {
       setCeipalSyncing(true);
       const userId = 'default-user'; // Use actual user ID in production
-      const response = await axios.post(`${API_URL}/ceipal/sync-resumes`, { userId });
+      const response = await axios.post(`${API_URL}/ceipal/sync-resumes`, {
+        userId,
+        downloadPDFs: !fastMode // false for fast mode, true for full sync
+      });
 
       if (response.data.success) {
         const { added, updated, total } = response.data.stats;
         alert(
           `✅ Ceipal Resume Sync Complete!\n\n` +
+          `Mode: ${fastMode ? 'FAST (Metadata Only)' : 'FULL (with PDFs)'}\n` +
           `Total Resumes: ${total}\n` +
           `New: ${added}\n` +
           `Updated: ${updated}\n\n` +
@@ -522,6 +546,16 @@ const ResumeDashboard: React.FC = () => {
     return date.toLocaleDateString();
   };
 
+  const handleViewResume = (resume: Resume) => {
+    // For Ceipal: Use smart proxy (local → Ceipal fallback)
+    // For others: Use local PDF endpoint
+    const pdfUrl = resume.source.type === 'ceipal'
+      ? `${API_URL}/ceipal/pdf/${resume._id}`
+      : `${API_URL}/recruiter/resumes/${resume._id}/pdf`;
+
+    window.open(pdfUrl, '_blank');
+  };
+
   return (
     <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
@@ -558,7 +592,7 @@ const ResumeDashboard: React.FC = () => {
 
               {/* Ceipal Integration */}
               <button
-                onClick={handleSyncCeipal}
+                onClick={() => handleSyncCeipal()}
                 disabled={ceipalSyncing}
                 className={`flex items-center space-x-2 px-4 py-2 rounded-lg disabled:opacity-50 transition-all ${
                   ceipalConnected
@@ -939,19 +973,26 @@ const ResumeDashboard: React.FC = () => {
                         <div className="flex items-center justify-between text-xs text-gray-500">
                           <div className="flex items-center space-x-3">
                             <span className={`inline-flex items-center px-2 py-1 rounded ${
-                              resume.source.type === 'email'
+                              resume.source.type === 'ceipal'
+                                ? 'bg-purple-50 text-purple-700'
+                                : resume.source.type === 'outlook'
+                                ? 'bg-blue-50 text-blue-700'
+                                : resume.source.type === 'email'
                                 ? 'bg-indigo-50 text-indigo-700'
                                 : 'bg-gray-100 text-gray-700'
                             }`}>
-                              {resume.source.type === 'email' ? '📧 Email' : '📤 Upload'}
+                              {resume.source.type === 'ceipal' ? '📊 Ceipal' :
+                               resume.source.type === 'outlook' ? '📧 Outlook' :
+                               resume.source.type === 'email' ? '📧 Email' : '📤 Upload'}
                             </span>
                             <span>{formatDate(resume.source.receivedDate || resume.createdAt)}</span>
                           </div>
                           <button
+                            onClick={() => handleViewResume(resume)}
                             className="flex items-center space-x-1 px-3 py-1 text-blue-600 hover:bg-blue-50 rounded transition-colors"
                           >
                             <EyeIcon className="h-4 w-4" />
-                            <span>View</span>
+                            <span>View PDF</span>
                           </button>
                         </div>
                       </div>

@@ -1,0 +1,63 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948960588_12472574.pdf",
+  "confidence": 0.6412516385316849,
+  "extracted_data": {
+    "name": "QA ENGINEERING TEAM LEAD Career Overview Eight years of progressive technical experience in quality assurance engineering of computer software in windows environment",
+    "email": "",
+    "phone": "",
+    "location": "Ability to develop and maintain close working relationships with end users, business analysts, documentatio",
+    "summary": "Career Overview Eight years of progressive technical experience in quality assurance engineering of computer software in windows environment Strong practical and theoretical knowledge of software quality assurance tools and techniques",
+    "skills": [
+      "C++",
+      "Leadership",
+      "SQL",
+      "Communication",
+      "Problem Solving",
+      "Java",
+      "JavaScript"
+    ],
+    "experience": [
+      {
+        "title": "Document design for different projects within SenticaXchange(TM) including ADT",
+        "company": "GUI Tool - Application Development Tool, and Composer",
+        "description": "API and SAM - System Administration Management, which is an interface for utilizing UNIX and Oracle/SQL, and various network protocols.\nCompany Name\n \nNovember 1998\n \nto \nMay 2000\n \nQA Lead for Custom"
+      },
+      {
+        "title": "Oracle Customer Care/Service Applications",
+        "company": "full business process management is provided with functionality in support, scheduling",
+        "description": "and dispatching spare parts, logistics, service billing and field service as well as in contracts. Rounding out the offering, customer care functionality"
+      },
+      {
+        "title": "Planning Modules (SRP)",
+        "company": "Performed a high- to medium-level analysis of Maintenance Repair and Overhaul (MRO) and System Resource",
+        "description": "Planning (SRP) Modules within Oracle Applications. These systems are decentralized and running on various platforms. Primarily responsible for\noversight of QA Testing process & deliverables. Provided "
+      },
+      {
+        "title": "Mail",
+        "company": "Software Quality Engineer II",
+        "description": "City\n \n, \nState\n \nAs a Quality Assurance Manager my role and responsibility included leading a QA team in black box and white box testing of a\ndistributed architecture system with client and server co"
+      },
+      {
+        "title": "4.0 in Windows NT environment. Wrote \"The Findings Document\"",
+        "company": "a summary document of QA Team analyses, findings, suggestions and/or",
+        "description": "concerns found during the testing cycle on the project\nCompany Name\n \nMarch 1993\n \nto \nSeptember 1997\n \nSoftware Quality Assurance\n \nCity\n \n, \nState"
+      }
+    ],
+    "education": [],
+    "certifications": [
+      "National Education Center",
+      "Professional Affiliations",
+      "Electronic Invoice Presentment is a new enhancement to Visa e-Pay Service and provides Member Financial Institutions the ability to offer Billers",
+      "and Retail Customers electronic invoice delivery capability. EIP system is based on Windows NT 4.0 platform and is developed using Visual Basic",
+      "and Access database as the back end. System performs data transport via the following communication channels: MS Exchange",
+      "Virtual Area",
+      "Network (VAN) LAN",
+      "CompuServe and Sprint-Net Responsible for developing of low-level QA Test Plan and QA Reference Documentation",
+      "and QA Findings Document for the Pilot project. Assist in development of new testing methods and procedures",
+      "and improving testing efficiencies."
+    ]
+  },
+  "timestamp": "2025-11-12T17:33:31.718292",
+  "reviewed": false,
+  "corrections": {}
+}

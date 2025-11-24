@@ -1,0 +1,29 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948858742_NIROPALEELA_MEDIDHI_state_of_IA_Original.docx",
+  "confidence": 0.5707686692476273,
+  "extracted_data": {
+    "name": "NIROPALEELA MEDIDHI",
+    "email": "niropaleela@gmail.com",
+    "phone": "(626) 489-1737",
+    "location": "NIROPALEELA MEDIDHI BUSINESS ANALYST e-mail: niropaleela@gmail.com",
+    "summary": "Summary Highly motivated, creative, and versatile Business Analyst adept at bridging the gap between business stakeholders and IT teams to craft efficient solutions.",
+    "skills": [
+      "Azure",
+      "Communication",
+      "Agile",
+      "Project Management",
+      "SQL",
+      "Scrum"
+    ],
+    "experience": [],
+    "education": [],
+    "certifications": [
+      "Microsoft Certified: Power BI Data Analyst Associate.",
+      "CSM-Scrum Alliance Certified: Certified Scrum Master.",
+      "Areas of Expertise"
+    ]
+  },
+  "timestamp": "2025-11-12T17:31:43.993693",
+  "reviewed": false,
+  "corrections": {}
+}

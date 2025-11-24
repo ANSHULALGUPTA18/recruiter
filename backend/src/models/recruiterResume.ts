@@ -65,21 +65,25 @@ export interface IRecruiterResume extends Document {
 
   // Source Information (Email metadata)
   source: {
-    type: string; // "email", "manual_upload", "portal", "outlook"
+    type: string; // "email", "manual_upload", "portal", "outlook", "ceipal"
     email?: string; // Sender email
     subject?: string; // Email subject
     receivedDate?: Date;
     emailBody?: string; // Excerpt from email
     outlookMessageId?: string; // Outlook message ID
+    ceipalSubmissionId?: string; // Ceipal submission ID
     syncedBy?: string; // User who synced (for Outlook/Ceipal)
   };
 
   // File Information
   file: {
     fileName: string;
-    filePath: string;
-    fileUrl?: string;
+    filePath: string; // Local file path on server
+    fileUrl?: string; // Public URL for file access
     fileType: string; // "pdf", "docx", "doc"
+    fileHash?: string; // SHA-256 hash for deduplication
+    originalUrl?: string; // Original URL from source (Ceipal, etc.)
+    fileSize?: number; // File size in bytes
   };
 
   // Scoring
@@ -167,6 +171,7 @@ const RecruiterResumeSchema: Schema = new Schema({
     receivedDate: Date,
     emailBody: String,
     outlookMessageId: String,
+    ceipalSubmissionId: String,
     syncedBy: String
   },
 
@@ -174,7 +179,10 @@ const RecruiterResumeSchema: Schema = new Schema({
     fileName: { type: String, required: true },
     filePath: { type: String, required: true },
     fileUrl: String,
-    fileType: String
+    fileType: String,
+    fileHash: String,
+    originalUrl: String,
+    fileSize: Number
   },
 
   scores: {

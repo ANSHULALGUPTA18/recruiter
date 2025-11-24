@@ -1,0 +1,52 @@
+{
+  "file_path": "E:/ATS-Resume-Optimizer-main/ATS-Resume-Optimizer-main/backend/uploads/outlook-resumes/1762948906149_13264796.pdf",
+  "confidence": 0.5411422029137611,
+  "extracted_data": {
+    "name": "DIRECTOR OF ENGINEERING",
+    "email": "",
+    "phone": "",
+    "location": "City , State Calero",
+    "summary": "Experience Director of Engineering , 04/2018 to 05/2018 Company Name \u00e2\u20ac\u201c City , State Calero is a leading provider of Communications Lifecycle Management (CLM) solutions designed to turn communication data into actionable insight by simplifying the management of voice, mobile, and other communications services and assets",
+    "skills": [
+      "Net",
+      "Communication",
+      "Business Plan",
+      "Analyst",
+      "Photo",
+      "Apple",
+      "Budgets",
+      "Closing",
+      "Banking",
+      "Automation",
+      "Agile"
+    ],
+    "experience": [
+      {
+        "title": "Apr 2004",
+        "company": "Sep 2006",
+        "description": "Www.commercescience.com SaaS e-commerce provider focused on multi-store many-to-many retail providers\nFocused on product development along with product and program management for the company, creating"
+      },
+      {
+        "title": "Apr 2004",
+        "company": "Sep 2006.",
+        "description": "Www.commercescience.com SaaS e-commerce provider focused on multi-store many-to-many retail providers.\nFocused on product development along with product and program management for the company, creatin"
+      }
+    ],
+    "education": [
+      {
+        "degree": "Master in of Science",
+        "institution": "",
+        "year": ""
+      },
+      {
+        "degree": "Bachelor in of Science",
+        "institution": "",
+        "year": ""
+      }
+    ],
+    "certifications": []
+  },
+  "timestamp": "2025-11-12T17:32:26.977362",
+  "reviewed": false,
+  "corrections": {}
+}
