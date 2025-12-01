@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { DocumentIcon } from '@heroicons/react/24/outline';
+import { DocumentIcon, CloudArrowDownIcon } from '@heroicons/react/24/outline';
 import { useApp } from '../../contexts/AppContext';
 import { UploadedResume } from '../../types/resume';
 import toast from 'react-hot-toast';
@@ -59,27 +59,50 @@ const ResumeUpload: React.FC = () => {
     <div className="bg-white rounded-lg shadow-md p-6">
       <h2 className="text-xl font-semibold mb-4">Upload Resumes</h2>
       
-      { !currentJob && (
+      {!currentJob && (
         <p className="mb-3 text-sm text-gray-500">
           You can upload resumes now; analysis requires a job description.
         </p>
       )}
+
       <div
         {...getRootProps()}
         className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors
           ${isDragActive ? 'border-indigo-500 bg-indigo-50' : 'border-gray-300 hover:border-indigo-400'}
           ${uploading ? 'opacity-50 cursor-not-allowed' : ''}`}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          // Allow keyboard activation (Enter/Space) to trigger file dialog
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            const input = document.getElementById('resume-upload-input') as HTMLInputElement;
+            input?.click();
+          }
+        }}
+        aria-labelledby="upload-label upload-instructions"
+        aria-disabled={uploading}
       >
-        <input {...getInputProps()} />
-        <DocumentIcon className="mx-auto h-12 w-12 text-gray-400 mb-3" />
+        <input 
+          {...getInputProps({
+            id: 'resume-upload-input',
+            'aria-label': 'Select resume files to upload',
+            'aria-describedby': 'upload-instructions',
+            'aria-busy': uploading,
+            disabled: uploading
+          })} 
+        />
+        <DocumentIcon className="mx-auto h-12 w-12 text-gray-400 mb-3" aria-hidden="true" />
         {isDragActive ? (
-          <p className="text-indigo-600">Drop the resumes here...</p>
+          <p id="upload-instructions" className="text-indigo-600">
+            Drop the resumes here...
+          </p>
         ) : (
           <>
-            <p className="text-gray-600">
+            <p id="upload-label" className="text-gray-600">
               Drag & drop resumes here, or click to select
             </p>
-            <p className="text-sm text-gray-500 mt-2">
+            <p id="upload-instructions" className="text-sm text-gray-500 mt-2">
               Supports multiple PDF, DOC, DOCX, TXT files
             </p>
           </>

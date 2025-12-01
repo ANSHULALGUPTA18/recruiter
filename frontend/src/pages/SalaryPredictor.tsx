@@ -13,7 +13,8 @@ import {
   BuildingOfficeIcon,
 } from '@heroicons/react/24/outline';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+// Use port 5001 for AI matching service (salary predictions)
+const API_URL = 'http://localhost:5001';
 
 interface SalaryData {
   source: string;
@@ -48,6 +49,7 @@ const SalaryPredictor: React.FC = () => {
   const [skills, setSkills] = useState('');
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'ml' | 'api'>('ml');
 
   const handlePredict = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,17 +63,63 @@ const SalaryPredictor: React.FC = () => {
       setLoading(true);
       setError(null);
 
-      const response = await axios.post(`${API_URL}/api/salary/predict`, {
-        jobTitle,
+      const response = await axios.post(`${API_URL}/predict-salary`, {
+        job_title: jobTitle,
         location,
         experienceYears,
-        skills: skills.split(',').map(s => s.trim()).filter(s => s),
+        mode,
+        skills: skills
+          .split(',')
+          .map(s => s.trim())
+          .filter(s => s),
+      });
+      
+      // Debug: log full HTTP response for troubleshooting
+      console.debug("RAW RESPONSE (status):", response.status, response.statusText);
+      console.debug("RAW RESPONSE (headers):", response.headers);
+      console.log("API RESPONSE (full body):", response.data);
+      
+      // Handle both nested (salary_prediction) and flat response structures
+      const api = response.data?.salary_prediction || response.data || {};
+      console.log("PARSED SALARY DATA:", api);
+
+      // Normalize sources array to ensure consistent property names
+      const normalizedSources = (api.sources || []).map((src: any) => ({
+        source: src.source || src.name || 'Unknown',
+        min: src.min || src.min_salary || 0,
+        max: src.max || src.max_salary || 0,
+        average: src.average || src.median_salary || ((src.min || 0) + (src.max || 0)) / 2,
+        url: src.url || src.publisher_link || '',
+        logo: src.logo || ''
+      }));
+
+      setResult({
+        jobTitle: api.jobTitle || api.job_title || jobTitle,
+        location: api.location || location,
+        experienceYears: api.experienceYears || api.years_experience || experienceYears,
+
+        overallAverage: api.overallAverage || api.overall_average || 0,
+        overallMin: api.overallMin || api.overall_min || 0,
+        overallMax: api.overallMax || api.overall_max || 0,
+
+        median: api.median || 0,
+        percentile75: api.percentile75 || api.percentile_75 || 0,
+        percentile90: api.percentile90 || api.percentile_90 || 0,
+
+        sources: normalizedSources,
+        recommendations: api.recommendations || [],
+        costOfLivingIndex: api.costOfLivingIndex || api.cost_of_living_index || 100
       });
 
-      setResult(response.data.prediction);
     } catch (err: any) {
-      console.error('Error predicting salary:', err);
-      setError(err.response?.data?.error || 'Failed to predict salary. Please try again.');
+      // Improved error logging to help debugging in browser console
+      console.error('Error predicting salary - full error object:', err);
+      if (err && err.response) {
+        console.error('Error response data:', err.response.data);
+        console.error('Error response status:', err.response.status);
+      }
+      const friendly = err?.response?.data?.error || err?.message || 'Failed to predict salary. Please try again.';
+      setError(friendly);
     } finally {
       setLoading(false);
     }
@@ -86,7 +134,9 @@ const SalaryPredictor: React.FC = () => {
     }).format(amount);
   };
 
-  const getSourceLogo = (source: string) => {
+  const getSourceLogo = (source: string | undefined) => {
+    if (!source) return '💼';
+    
     const logos: Record<string, string> = {
       indeed: '🔵',
       glassdoor: '🟢',
@@ -94,6 +144,8 @@ const SalaryPredictor: React.FC = () => {
       salary: '💰',
       payscale: '📊',
       bls: '🏛️',
+      'ml model': '🤖',
+      'gradient boosting': '📈',
     };
     return logos[source.toLowerCase()] || '💼';
   };
@@ -108,6 +160,8 @@ const SalaryPredictor: React.FC = () => {
               <button
                 onClick={() => navigate('/')}
                 className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                aria-label="Back to home"
+                title="Back to home"
               >
                 <ArrowLeftIcon className="h-5 w-5 text-gray-600" />
               </button>
@@ -145,7 +199,34 @@ const SalaryPredictor: React.FC = () => {
 
             <form onSubmit={handlePredict} className="space-y-6">
               {/* Job Title */}
-              <div>
+              <div className="flex gap-3 mb-4">
+    <button
+      type="button"
+      onClick={() => setMode('ml')}
+      className={`flex-1 py-2 rounded-lg border font-semibold transition ${
+        mode === 'ml'
+          ? 'bg-green-600 text-white border-green-600'
+          : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+      }`}
+    >
+      ML Model
+    </button>
+
+    <button
+      type="button"
+      onClick={() => setMode('api')}
+      className={`flex-1 py-2 rounded-lg border font-semibold transition ${
+        mode === 'api'
+          ? 'bg-green-600 text-white border-green-600'
+          : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+      }`}
+    >
+      API Source
+    </button>
+  </div>
+
+  {/* Job Title */}
+  <div> 
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <BriefcaseIcon className="h-4 w-4 inline mr-1" />
                   Job Title *
@@ -178,17 +259,22 @@ const SalaryPredictor: React.FC = () => {
 
               {/* Experience Years */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor="experienceRange" className="block text-sm font-medium text-gray-700 mb-2">
                   <ChartBarIcon className="h-4 w-4 inline mr-1" />
                   Years of Experience: {experienceYears}
                 </label>
                 <input
+                  id="experienceRange"
                   type="range"
                   min="0"
                   max="20"
                   value={experienceYears}
                   onChange={(e) => setExperienceYears(Number(e.target.value))}
                   className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-600"
+                  aria-label="Years of experience"
+                  title="Years of experience"
+                  aria-valuemin={0}
+                  aria-valuemax={20}
                 />
                 <div className="flex justify-between text-xs text-gray-500 mt-1">
                   <span>Entry (0-2)</span>

@@ -1,16 +1,15 @@
 import React, { useCallback, useState } from 'react';
-
 import { useDropzone } from 'react-dropzone';
-import { DocumentTextIcon } from '@heroicons/react/24/outline';
+import { DocumentTextIcon, EnvelopeIcon } from '@heroicons/react/24/outline';
 import { jobService } from '../../services/jobService';
 import { useApp } from '../../contexts/AppContext';
-
 import toast from 'react-hot-toast';
+import OutlookFilePicker from './OutlookFilePicker';
 
 const JobUpload: React.FC = () => {
   const { currentJob, setCurrentJob, setLoading } = useApp();
   const [company, setCompany] = useState('');
-  const [mode, setMode] = useState<'upload' | 'text'>('upload');
+  const [mode, setMode] = useState<'upload' | 'text' | 'outlook'>('upload');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [jdText, setJdText] = useState('');
   const [processing, setProcessing] = useState(false);
@@ -32,9 +31,10 @@ const JobUpload: React.FC = () => {
     maxFiles: 1
   });
 
-  const handleImport = async () => {
+  const handleImport = async (file?: File) => {
     try {
       setProcessing(true);
+      
       if (mode === 'upload') {
         if (!selectedFile) {
           toast.error('Please select a file to import');
@@ -43,7 +43,7 @@ const JobUpload: React.FC = () => {
         const response = await jobService.uploadJD(selectedFile, company);
         setCurrentJob(response.job);
         toast.success('Job description uploaded successfully!');
-      } else {
+      } else if (mode === 'text') {
         if (!jdText.trim()) {
           toast.error('Please enter job description text');
           return;
@@ -51,6 +51,10 @@ const JobUpload: React.FC = () => {
         const response = await jobService.importText(jdText, { fileName: 'manual-input.txt' });
         setCurrentJob(response.job);
         toast.success('Job description imported successfully!');
+      } else if (mode === 'outlook' && file) {
+        const response = await jobService.uploadJD(file, company || 'From Outlook');
+        setCurrentJob(response.job);
+        toast.success('Job description imported from Outlook!');
       }
     } catch (error) {
       toast.error('Failed to import job description');
@@ -66,20 +70,34 @@ const JobUpload: React.FC = () => {
         <>
           <h2 className="text-xl font-semibold mb-4">Job Description</h2>
 
-          <div className="grid grid-cols-2 gap-2 mb-4">
+          <div className="grid grid-cols-3 gap-2 mb-4">
             <button
-              className={`px-4 py-2 rounded-md border ${mode === 'upload' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+              className={`flex items-center justify-center px-3 py-2 rounded-md border text-sm ${mode === 'upload' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
               onClick={() => setMode('upload')}
               type="button"
             >
-              Upload PDF
+              <DocumentTextIcon className="w-4 h-4 mr-1" />
+              <span>Upload</span>
             </button>
             <button
-              className={`px-4 py-2 rounded-md border ${mode === 'text' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+              className={`flex items-center justify-center px-3 py-2 rounded-md border text-sm ${mode === 'text' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
               onClick={() => setMode('text')}
               type="button"
             >
-              Write Text
+              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+              <span>Write Text</span>
+            </button>
+            <button
+              className={`flex items-center justify-center px-3 py-2 rounded-md border text-sm ${mode === 'outlook' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+              onClick={() => setMode('outlook')}
+              type="button"
+            >
+              <svg className="w-4 h-4 mr-1" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.5 15.5l-4-4 1.1-1.1 2.9 2.9 6-6 1.1 1.1-7.1 7.1z"/>
+              </svg>
+              <span>Outlook</span>
             </button>
           </div>
 
@@ -121,8 +139,20 @@ const JobUpload: React.FC = () => {
                 )}
               </div>
             </>
-          ) : (
+          ) : mode === 'text' ? (
             <div>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Company Name
+                </label>
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  placeholder="Enter company name"
+                />
+              </div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Job Description Text</label>
               <textarea
                 value={jdText}
@@ -132,19 +162,44 @@ const JobUpload: React.FC = () => {
                 placeholder="Paste or write the job description here..."
               />
             </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Company Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  placeholder="Enter company name (will use email sender if left blank)"
+                />
+              </div>
+              <OutlookFilePicker 
+                onFilesSelected={async (files) => {
+                  if (files.length > 0) {
+                    await handleImport(files[0]);
+                  }
+                }}
+                onLoadingChange={setProcessing}
+              />
+            </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleImport}
-            disabled={processing || (mode === 'upload' ? !selectedFile : !jdText.trim())}
-            className={`mt-4 w-full flex items-center justify-center px-4 py-2 rounded-md text-white font-medium shadow-sm
-              ${processing || (mode === 'upload' ? !selectedFile : !jdText.trim())
-                ? 'bg-gray-300 cursor-not-allowed'
-                : 'bg-indigo-600 hover:bg-indigo-700'}`}
-          >
-            {processing ? 'Importing...' : 'Import Job Description'}
-          </button>
+          {mode !== 'outlook' && (
+            <button
+              type="button"
+              onClick={() => handleImport()}
+              disabled={processing || (mode === 'upload' ? !selectedFile : !jdText.trim())}
+              className={`mt-4 w-full flex items-center justify-center px-4 py-2 rounded-md text-white font-medium shadow-sm
+                ${processing || (mode === 'upload' ? !selectedFile : !jdText.trim())
+                  ? 'bg-gray-300 cursor-not-allowed'
+                  : 'bg-indigo-600 hover:bg-indigo-700'}`}
+            >
+              {processing ? 'Importing...' : 'Import Job Description'}
+            </button>
+          )}
         </>
       ) : (
         <>

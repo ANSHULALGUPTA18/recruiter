@@ -7,4 +7,5 @@ export interface UploadedResume {
   candidateId?: string;
   candidateName?: string;
   score?: number;
+  source?: 'local' | 'outlook' | 'email' | 'other';
 }
